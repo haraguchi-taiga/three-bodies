@@ -5,17 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Three-Body Simulator</title>
     <style>
-      body { font-family: system-ui, sans-serif; margin: 20px; }
-      #app { display: grid; gap: 16px; grid-template-columns: 1fr; max-width: 900px; }
-      canvas { border: 1px solid #ccc; width: 100%; height: 480px; }
-      .controls { display: grid; gap: 12px; }
-      .row { display: grid; gap: 8px; grid-template-columns: 80px repeat(5, minmax(60px, 1fr)); align-items: center; }
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; overflow-x: hidden; }
+      #app { display: grid; gap: 16px; grid-template-columns: 1fr; max-width: 960px; width: min(100%, 960px); margin: 0 auto; }
+      canvas { border: 1px solid #ccc; width: 100%; height: 480px; display: block; }
+      .controls { display: grid; gap: 12px; width: 100%; }
+      .row { display: grid; gap: 8px; grid-template-columns: minmax(72px, 0.8fr) repeat(5, minmax(0, 1fr)); align-items: center; }
       .row label { font-size: 12px; color: #555; }
-      .row input { width: 100%; padding: 6px; }
-      .actions { display: flex; gap: 8px; }
+      .row input { width: 100%; min-width: 0; padding: 6px; }
+      .row input:focus { outline: 2px solid #1b6dff; outline-offset: 1px; }
+      .body-group { border: 1px solid #e1e1e1; border-radius: 8px; padding: 10px; background: #fafafa; display: grid; gap: 8px; }
+      .body-group-title { font-size: 13px; font-weight: 600; color: #333; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; position: sticky; bottom: 0; background: #fff; padding: 4px 0; }
+      .actions button.is-disabled { opacity: 0.6; cursor: not-allowed; }
       .errors { color: #b00020; font-size: 13px; }
+      .error-list { background: #fff3f4; border: 1px solid #f2b8bb; padding: 6px 8px; border-radius: 6px; }
+      .input-error { border-color: #b00020; box-shadow: 0 0 0 1px #b00020; }
       .status { display: grid; gap: 6px; font-size: 13px; color: #333; }
       .note { font-size: 12px; color: #555; line-height: 1.4; }
+      .range-guidance { font-size: 12px; color: #444; background: #eef3ff; border: 1px solid #c9d6ff; padding: 6px 8px; border-radius: 6px; transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+      .range-guidance.is-active { border-color: #1b6dff; box-shadow: 0 0 0 2px rgba(27, 109, 255, 0.15); }
       .status-row { display: flex; align-items: center; gap: 8px; }
       .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
       .status-coords { margin-left: auto; font-variant-numeric: tabular-nums; color: #555; }

@@ -37,11 +37,18 @@ const statusBox = document.createElement('div');
 statusBox.className = 'status';
 
 const createBodyInputs = (body) => {
+  const group = document.createElement('div');
+  group.className = 'body-group';
+
+  const title = document.createElement('div');
+  title.className = 'body-group-title';
+  title.textContent = `Body ${body.id}`;
+
   const row = document.createElement('div');
   row.className = 'row';
 
   const label = document.createElement('div');
-  label.textContent = `Body ${body.id}`;
+  label.textContent = body.id;
 
   const mass = document.createElement('input');
   mass.type = 'number';
@@ -75,7 +82,9 @@ const createBodyInputs = (body) => {
 
   row.append(label, mass, x, y, vx, vy);
 
-  return { row, mass, x, y, vx, vy };
+  group.append(title, row);
+
+  return { group, row, mass, x, y, vx, vy };
 };
 
 const buildPayload = (inputs) => ({
@@ -93,12 +102,43 @@ const buildPayload = (inputs) => ({
   })),
 });
 
+const clearErrorHighlights = () => {
+  inputs.forEach((input) => {
+    input.mass.classList.remove('input-error');
+    input.x.classList.remove('input-error');
+    input.y.classList.remove('input-error');
+    input.vx.classList.remove('input-error');
+    input.vy.classList.remove('input-error');
+  });
+};
+
+const fieldToInput = (input, field) => {
+  if (field === 'mass') return input.mass;
+  if (field === 'position.x') return input.x;
+  if (field === 'position.y') return input.y;
+  if (field === 'velocity.x') return input.vx;
+  if (field === 'velocity.y') return input.vy;
+  return null;
+};
+
 const renderErrors = (errors) => {
+  errorBox.textContent = '';
+  errorBox.className = 'errors error-list';
+  clearErrorHighlights();
+
   if (!errors || errors.length === 0) {
-    errorBox.textContent = '';
     return;
   }
+
   errorBox.textContent = errors.map((err) => `${err.field}: ${err.message}`).join(' / ');
+
+  errors.forEach((err) => {
+    const index = ['A', 'B', 'C'].indexOf(err.bodyId);
+    if (index < 0) return;
+    const input = inputs[index];
+    const field = fieldToInput(input, err.field);
+    if (field) field.classList.add('input-error');
+  });
 };
 
 const TRAIL_SECONDS = 5;
@@ -136,10 +176,26 @@ const renderFrame = () => {
 };
 
 const inputs = store.getState().bodies.map(createBodyInputs);
+const syncInputsFromState = () => {
+  const state = store.getState();
+  state.bodies.forEach((body, index) => {
+    inputs[index].mass.value = String(body.mass);
+    inputs[index].x.value = String(body.position.x.toFixed(2));
+    inputs[index].y.value = String(body.position.y.toFixed(2));
+    inputs[index].vx.value = String(body.velocity.x.toFixed(2));
+    inputs[index].vy.value = String(body.velocity.y.toFixed(2));
+  });
+};
 const inputsContainer = document.createElement('div');
 const inputNote = document.createElement('div');
 inputNote.className = 'note';
 inputNote.textContent = 'Body A/B/C の入力は「質量 (mass)」「初期位置 (x, y)」「初速度 (vx, vy)」を変更します。';
+const rangeGuidance = document.createElement('div');
+rangeGuidance.className = 'range-guidance';
+rangeGuidance.textContent = 'Recommended: Mass 50-300, Position -200 to 200, Velocity -3 to 3';
+const setRangeGuidanceActive = (active) => {
+  rangeGuidance.classList.toggle('is-active', active);
+};
 const headerRow = document.createElement('div');
 headerRow.className = 'row';
 const headerLabel = document.createElement('div');
@@ -156,8 +212,9 @@ const headerVy = document.createElement('div');
 headerVy.textContent = 'Vy';
 headerRow.append(headerLabel, headerMass, headerX, headerY, headerVx, headerVy);
 inputsContainer.append(inputNote);
+inputsContainer.append(rangeGuidance);
 inputsContainer.append(headerRow);
-inputs.forEach((input) => inputsContainer.append(input.row));
+inputs.forEach((input) => inputsContainer.append(input.group));
 
 const actionsRow = document.createElement('div');
 actionsRow.className = 'actions';
@@ -178,6 +235,7 @@ controlsRoot.append(inputsContainer, actionsRow, errorBox, statusBox);
 const refreshFromInputs = () => {
   const { viewModel } = handleInput(buildPayload(inputs));
   startButton.disabled = !viewModel.canStart;
+  startButton.classList.toggle('is-disabled', !viewModel.canStart);
   renderErrors(viewModel.errors);
   renderFrame();
 };
@@ -189,6 +247,18 @@ inputs.forEach((input) => {
   input.y.addEventListener('input', handler);
   input.vx.addEventListener('input', handler);
   input.vy.addEventListener('input', handler);
+  const handleFocus = () => setRangeGuidanceActive(true);
+  const handleBlur = () => setRangeGuidanceActive(false);
+  input.mass.addEventListener('focus', handleFocus);
+  input.x.addEventListener('focus', handleFocus);
+  input.y.addEventListener('focus', handleFocus);
+  input.vx.addEventListener('focus', handleFocus);
+  input.vy.addEventListener('focus', handleFocus);
+  input.mass.addEventListener('blur', handleBlur);
+  input.x.addEventListener('blur', handleBlur);
+  input.y.addEventListener('blur', handleBlur);
+  input.vx.addEventListener('blur', handleBlur);
+  input.vy.addEventListener('blur', handleBlur);
 });
 
 startButton.addEventListener('click', () => actions.start());
@@ -196,14 +266,7 @@ stopButton.addEventListener('click', () => actions.stop());
 resetButton.addEventListener('click', () => {
   actions.reset();
   resetTrails();
-  inputs.forEach((input, index) => {
-    const body = store.getState().bodies[index];
-    input.mass.value = String(body.mass);
-    input.x.value = String(body.position.x);
-    input.y.value = String(body.position.y);
-    input.vx.value = String(body.velocity.x);
-    input.vy.value = String(body.velocity.y);
-  });
+  syncInputsFromState();
   refreshFromInputs();
   renderFrame();
 });
@@ -279,17 +342,6 @@ const findBodyAtPoint = (point) => {
     }
   }
   return null;
-};
-
-const syncInputsFromState = () => {
-  const state = store.getState();
-  state.bodies.forEach((body, index) => {
-    inputs[index].mass.value = String(body.mass);
-    inputs[index].x.value = String(body.position.x.toFixed(2));
-    inputs[index].y.value = String(body.position.y.toFixed(2));
-    inputs[index].vx.value = String(body.velocity.x.toFixed(2));
-    inputs[index].vy.value = String(body.velocity.y.toFixed(2));
-  });
 };
 
 canvas.addEventListener('mousedown', (event) => {
